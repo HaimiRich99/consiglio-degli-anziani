@@ -1474,7 +1474,41 @@ if st.session_state['standardized_df'] is not None:
                         else:
                             st.write("Nessun quartiere associato in questo arco temporale.")
                             
-                    # Section 3 (Individual drill-down) removed by request
+                    # Section 3: Individual drill-down
+                    st.markdown("<hr style='border: 0; height: 1px; background: #cbd5e1; margin: 2rem 0;' />", unsafe_allow_html=True)
+                    st.markdown('<div class="section-header">3. Dettaglio del Singolo Politico</div>', unsafe_allow_html=True)
+                    
+                    if family_individuals:
+                        selected_individual = st.selectbox(
+                            "Seleziona un individuo della famiglia per visualizzare la sua anagrafica e cariche",
+                            options=family_individuals,
+                            key="individual_widget_key",
+                            index=family_individuals.index(selected_individual) if selected_individual in family_individuals else 0,
+                            on_change=on_individual_change
+                        )
+                        
+                        if not ind_df.empty:
+                            col_ind1, col_ind2 = st.columns([1, 2])
+                            with col_ind1:
+                                # Anagrafica / Profile Card
+                                st.markdown(f"""
+                                <div class="card" style="padding: 1.5rem; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                                    <h4 style="margin-top: 0; color: #0f172a; font-family: 'Outfit', sans-serif; font-size: 1.25rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.5rem;">Anagrafica Politico</h4>
+                                    <p style="margin: 0.75rem 0; font-size: 0.95rem;"><strong>Nome:</strong> {selected_individual}</p>
+                                    <p style="margin: 0.75rem 0; font-size: 0.95rem;"><strong>Famiglia:</strong> {selected_family}</p>
+                                    <p style="margin: 0.75rem 0; font-size: 0.95rem;"><strong>Professione:</strong> {ind_prof_str}</p>
+                                    <p style="margin: 0.75rem 0; font-size: 0.95rem;"><strong>Partecipazioni totali nel periodo:</strong> {len(ind_df)}</p>
+                                </div>
+                                """, unsafe_allow_html=True)
+                            with col_ind2:
+                                st.markdown("**Elenco cariche ricoperte**")
+                                ind_list_df = ind_df[['ruolo', 'quartiere', 'anno', 'mesi']].copy()
+                                ind_list_df.columns = ['Ruolo', 'Quartiere', 'Anno', 'Mesi']
+                                st.dataframe(ind_list_df, width='stretch', hide_index=True)
+                        else:
+                            st.info(f"Nessun dettaglio trovato per {selected_individual} nell'arco temporale selezionato.")
+                    else:
+                        st.info("Nessun individuo registrato per questa famiglia in questo arco temporale.")
                 else:
                     st.info(f"Nessuna partecipazione registrata per la famiglia {selected_family} nell'arco temporale selezionato ({start_yr}-{end_yr}).")
             else:
@@ -2425,7 +2459,9 @@ if st.session_state['standardized_df'] is not None:
                 
                 # Precompute Neighborhood Composition Chart
                 df_circles_clean = df_circles.copy()
+                df_circles_clean = df_circles_clean.dropna(subset=['quartiere'])
                 df_circles_clean['quartiere'] = df_circles_clean['quartiere'].astype(str).str.strip().str.capitalize()
+                df_circles_clean = df_circles_clean[df_circles_clean['quartiere'].str.lower() != 'nan']
                 
                 circle_name_map = {
                     'C0': 'C0: Aristocrazia',

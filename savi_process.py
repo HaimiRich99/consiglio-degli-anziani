@@ -128,7 +128,16 @@ def clean_and_pivot_savi(file_path_or_buffer):
     # Exclude rows representing totals (e.g. Totale Ponte, TOTALE KINZICA)
     pivot_df = pivot_df[~pivot_df['nome'].str.contains('totale', case=False, na=True)].reset_index(drop=True)
     
-    # 1. Extract Savi attestations counts for 1372 and 1377
+    # 1. Dynamically extract years from 'attestazioni_savi' column
+    detected_years = set()
+    for text in pivot_df['attestazioni_savi'].dropna():
+        matches = re.findall(r'X\s*\d+\s*=\s*.*?\b(13\d{2})\b', str(text), re.IGNORECASE)
+        for y in matches:
+            detected_years.add(int(y))
+            
+    if not detected_years:
+        detected_years = {1372, 1377} # Fallback to default years if none detected
+
     def extract_attestations(text, year):
         if pd.isna(text):
             return 0
@@ -136,8 +145,8 @@ def clean_and_pivot_savi(file_path_or_buffer):
         match = re.search(pattern, str(text), re.IGNORECASE)
         return int(match.group(1)) if match else 0
 
-    pivot_df['attestazioni_1372'] = pivot_df['attestazioni_savi'].apply(lambda x: extract_attestations(x, 1372))
-    pivot_df['attestazioni_1377'] = pivot_df['attestazioni_savi'].apply(lambda x: extract_attestations(x, 1377))
+    for year in sorted(list(detected_years)):
+        pivot_df[f'attestazioni_{year}'] = pivot_df['attestazioni_savi'].apply(lambda x: extract_attestations(x, year))
 
     # 2. Set Nobile tag
     pivot_df['Nobile'] = pivot_df['attestazioni_anzianato'].astype(str).str.strip().str.lower().apply(
@@ -221,8 +230,58 @@ def compute_circles_of_power(df_savi, df_anziani):
     Aligns Savi names with Anziani names via fuzzy matching and categorizes individuals 
     into five Circles of Power. Sychronizes family names dynamically based on matches.
     """
+    # 0. Filter df_anziani dynamically to the decades containing the Savi years
+    savi_years = set()
+    if 'attestazioni_savi' in df_savi.columns:
+        for val in df_savi['attestazioni_savi'].dropna():
+            matches = re.findall(r'\b(13\d{2})\b', str(val))
+            savi_years.update(int(y) for y in matches)
+            
+    if savi_years:
+        min_savi_year = min(savi_years)
+        max_savi_year = max(savi_years)
+        min_year = (min_savi_year // 10) * 10
+        max_year = (max_savi_year // 10) * 10 + 10
+    else:
+        min_year = 1370
+        max_year = 1380
+        
+    def get_start_year(anno_val):
+        if pd.isna(anno_val):
+            return None
+        anno_str = str(anno_val).strip()
+        if '-' in anno_str:
+            parts = anno_str.split('-')
+            try:
+                return int(float(parts[0].strip()))
+            except ValueError:
+                return None
+        else:
+            try:
+                return int(float(anno_str))
+            except ValueError:
+                return None
+
+    if not df_anziani.empty:
+        if 'start_year' in df_anziani.columns:
+            df_anziani_filtered = df_anziani[
+                (df_anziani['start_year'] >= min_year) &
+                (df_anziani['start_year'] <= max_year)
+            ].copy()
+        else:
+            df_anziani_copy = df_anziani.copy()
+            df_anziani_copy['start_year_temp'] = df_anziani_copy['anno'].apply(get_start_year)
+            df_anziani_filtered = df_anziani_copy[
+                df_anziani_copy['start_year_temp'].notna() &
+                (df_anziani_copy['start_year_temp'] >= min_year) &
+                (df_anziani_copy['start_year_temp'] <= max_year)
+            ].copy()
+            df_anziani_filtered = df_anziani_filtered.drop(columns=['start_year_temp'])
+    else:
+        df_anziani_filtered = df_anziani.copy()
+
     # Create clean lowercase/standard 'famiglia' column in Anziani
-    df_anziani_clean = df_anziani.copy()
+    df_anziani_clean = df_anziani_filtered.copy()
     if 'Famiglia' in df_anziani_clean.columns:
         df_anziani_clean['famiglia'] = df_anziani_clean['Famiglia']
     elif 'nota' in df_anziani_clean.columns:

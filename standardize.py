@@ -298,4 +298,12 @@ def robust_standardize_excel(file_path_or_buffer):
         total_df.loc[total_df['nome'].str.lower() == 'nan', 'nome'] = np.nan
         total_df.loc[total_df['nome'] == '', 'nome'] = np.nan
         
+        # Propagate known family ('nota') and profession ('altra nota') for each unique name
+        if 'altra nota' in total_df.columns:
+            prof_map = total_df.dropna(subset=['altra nota']).drop_duplicates(subset=['nome']).set_index('nome')['altra nota'].to_dict()
+            total_df['altra nota'] = total_df['altra nota'].fillna(total_df['nome'].map(prof_map))
+        if 'nota' in total_df.columns:
+            fam_map = total_df.dropna(subset=['nota']).drop_duplicates(subset=['nome']).set_index('nome')['nota'].to_dict()
+            total_df['nota'] = total_df['nota'].fillna(total_df['nome'].map(fam_map))
+            
     return total_df
