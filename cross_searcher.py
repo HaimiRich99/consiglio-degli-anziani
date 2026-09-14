@@ -148,28 +148,124 @@ def calculate_similarity(query, target):
     return calculate_similarity_fast(q_norm, t_norm)
 
 
+def is_person_name_record(nome):
+    """Determines if a record's 'nome' field looks like a person's name vs a document title/summary."""
+    if not nome:
+        return False
+    n = str(nome).strip()
+    if n.startswith("Pergamena"):
+        return False
+    title_keywords = [
+        "notifica", "controllo sociale", "seduta", "presa decisione", "vengono riassunti",
+        "priore degli anziani", "il consiglio degli anziani", "il documento", "attraverso la mediazione",
+        "il governo pisano", "i savi", "si continua", "cantiere", "priore degli", "il collegio",
+        "l governo", "riforme politiche", "il nuovo priore", "manfredi buzzacarrino", "la commissione",
+        "diplomazia", "interessante scelta", "opizzo falcone", "fuoriusciti", "documento molto",
+        "pisa -", "gambacorta &", "pietro gambacorta comandante", "cittadinanza e", "comune ha",
+        "anziani del comune //", "concessione di", "l'architettura", "verso carlo", "il tribunale",
+        "l'ideologia", "la denuncia", "il fabbisogno", "consiglio del senato", "per medio:",
+        "provvedimenti", "convocazione", "vinaioli", "articolo", "attori privati", "continuazione"
+    ]
+    n_lower = n.lower()
+    if any(tk in n_lower for tk in title_keywords):
+        return False
+    if len(n) > 70 and (" | " not in n):
+        return False
+    return True
+
+
+def check_context_proximity(context_lower, q_words, max_dist=75):
+    """Checks if query words (e.g. first name and family name) appear within close proximity in context."""
+    if not q_words or not context_lower:
+        return False
+    if len(q_words) == 1:
+        return q_words[0] in context_lower
+
+    w1 = q_words[0]
+    w2 = q_words[-1]
+
+    pos1 = [m.start() for m in re.finditer(r'\b' + re.escape(w1) + r'\w*', context_lower)]
+    pos2 = [m.start() for m in re.finditer(r'\b' + re.escape(w2) + r'\w*', context_lower)]
+
+    if not pos1 or not pos2:
+        return False
+
+    for p1 in pos1:
+        for p2 in pos2:
+            if abs(p1 - p2) <= max_dist:
+                return True
+    return False
+
+
 def calculate_similarity_fast(q_norm, t_norm):
     """Fast similarity check between two pre-normalized name strings."""
     if not q_norm or not t_norm:
         return 0.0
 
-    # Direct token inclusion on normalized names
+    if q_norm == t_norm or q_norm in t_norm:
+        return 100.0
+
     q_words = [w for w in q_norm.split() if len(w) > 2]
-    if q_words and all(w in t_norm for w in q_words):
-        return 100.0
-    if q_norm in t_norm:
-        return 100.0
+    t_words = [w for w in t_norm.split() if len(w) > 2]
+
+    if not q_words or not t_words:
+        return 0.0
+
+    if len(q_words) == 1:
+        q_w = q_words[0]
+        if any(q_w == tw for tw in t_words):
+            return 100.0
+        if HAS_RAPIDFUZZ:
+            best_t = max((float(fuzz.ratio(q_w, tw)) for tw in t_words), default=0.0)
+        else:
+            from difflib import SequenceMatcher
+            best_t = max((SequenceMatcher(None, q_w, tw).ratio() * 100.0 for tw in t_words), default=0.0)
+        return round(best_t, 1)
+
+    # Multi-word query matching (e.g. "andrea bonconti")
+    word_scores = []
+    for qw in q_words:
+        if HAS_RAPIDFUZZ:
+            best_w = max((float(fuzz.ratio(qw, tw)) for tw in t_words), default=0.0)
+        else:
+            from difflib import SequenceMatcher
+            best_w = max((SequenceMatcher(None, qw, tw).ratio() * 100.0 for tw in t_words), default=0.0)
+
+        for tw in t_words:
+            if qw in tw or tw in qw:
+                sub_score = (len(min(qw, tw, key=len)) / len(max(qw, tw, key=len))) * 100.0
+                best_w = max(best_w, sub_score)
+        word_scores.append(best_w)
+
+    min_word_score = min(word_scores)
+    avg_word_score = sum(word_scores) / len(word_scores)
+
+    if min_word_score < 60.0:
+        return round(min_word_score * 0.5, 1)
+
+    first_name_match = 0.0
+    for tw in t_words[:2]:
+        if HAS_RAPIDFUZZ:
+            sim = float(fuzz.ratio(q_words[0], tw))
+        else:
+            from difflib import SequenceMatcher
+            sim = SequenceMatcher(None, q_words[0], tw).ratio() * 100.0
+        first_name_match = max(first_name_match, sim)
+        if q_words[0] in tw or tw in q_words[0]:
+            first_name_match = 100.0
+
+    if first_name_match < 60.0:
+        avg_word_score *= 0.6
 
     if HAS_RAPIDFUZZ:
         score_ratio = float(fuzz.ratio(q_norm, t_norm))
         score_token_sort = float(fuzz.token_sort_ratio(q_norm, t_norm))
-        score_token_set = float(fuzz.token_set_ratio(q_norm, t_norm))
-        score_partial = float(fuzz.partial_ratio(q_norm, t_norm))
-        return round(max(score_ratio, score_token_sort, score_token_set * 0.95, score_partial * 0.85), 1)
+        final_score = max(avg_word_score, score_ratio, score_token_sort)
     else:
         from difflib import SequenceMatcher
-        ratio = SequenceMatcher(None, q_norm, t_norm).ratio()
-        return round(ratio * 100.0, 1)
+        final_score = max(avg_word_score, SequenceMatcher(None, q_norm, t_norm).ratio() * 100.0)
+
+    return round(final_score, 1)
 
 
 def detect_family_from_name(canonical_name, raw_family=''):
@@ -432,13 +528,7 @@ class CrossDocumentRepository:
             score_clean = calculate_similarity_fast(q_norm, rec['nome_clean_norm'])
             
             context_lower = rec['contesto_lower']
-            context_match = False
-            if len(q_words) >= 2:
-                if all(w in context_lower for w in q_words):
-                    context_match = True
-            elif len(q_words) == 1:
-                if q_words[0] in context_lower:
-                    context_match = True
+            context_match = check_context_proximity(context_lower, q_words, max_dist=75)
 
             score_context = 75.0 if context_match else 0.0
             max_score = max(score_name, score_clean, score_context)
@@ -447,13 +537,15 @@ class CrossDocumentRepository:
                 rec_copy = dict(rec)
                 rec_copy['score'] = round(max_score, 1)
 
-                if context_match and (not rec['nome'] or rec['nome'].startswith('Pergamena')):
+                if context_match and not is_person_name_record(rec['nome']):
                     pos = context_lower.find(q_words[0] if q_words else q_clean)
                     if pos != -1:
-                        start_pos = max(0, pos - 20)
-                        end_pos = min(len(rec['contesto']), pos + 50)
-                        rec_copy['nome'] = rec['contesto'][start_pos:end_pos].strip() + "..."
-                        rec_copy['nome_clean'] = clean_person_name(rec_copy['nome'])
+                        start_pos = max(0, pos - 15)
+                        end_pos = min(len(rec['contesto']), pos + 45)
+                        extracted_snippet = rec['contesto'][start_pos:end_pos].strip()
+                        rec_copy['nome'] = q_strip
+                        rec_copy['nome_clean'] = clean_person_name(q_strip)
+                        rec_copy['dettagli'] += f" | Menzione in testo: '...{extracted_snippet}...'"
 
                 results.append(rec_copy)
 
