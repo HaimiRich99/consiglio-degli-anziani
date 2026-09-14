@@ -890,8 +890,9 @@ Questo report raccoglie tutte le tabelle dei Cerchi di Potere per il Consiglio d
 
 
 # App Header
-st.markdown('<div class="main-title">Anziani del Comune di Pisa</div>', unsafe_allow_html=True)
-st.markdown('<div class="sub-title">Database delle Cariche Politiche Medievali (1344-1392) • Standardizzazione & Analytics</div>', unsafe_allow_html=True)
+if st.session_state.get('page_option', 'dashboard') != 'cross_search':
+    st.markdown('<div class="main-title">Anziani del Comune di Pisa</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sub-title">Database delle Cariche Politiche Medievali (1344-1392) • Standardizzazione & Analytics</div>', unsafe_allow_html=True)
 
 
 
@@ -1052,19 +1053,25 @@ if st.session_state['standardized_df'] is not None:
         st.markdown('<div class="sidebar-title">Pisa Medieval Database</div>', unsafe_allow_html=True)
         is_dash = st.session_state['page_option'] == 'dashboard'
         is_savi = st.session_state['page_option'] == 'savi'
+        is_cross = st.session_state['page_option'] == 'cross_search'
         is_down = st.session_state['page_option'] == 'download'
         
-        if st.button("Dashboard Anziani", key="nav_dashboard", width='stretch', type="primary" if is_dash else "secondary"):
+        if st.button("Dashboard Anziani", key="nav_dashboard", use_container_width=True, type="primary" if is_dash else "secondary"):
             if st.session_state['page_option'] != 'dashboard':
                 st.session_state['page_option'] = 'dashboard'
                 st.rerun()
                 
-        if st.button("Consiglio dei Savi", key="nav_savi", width='stretch', type="primary" if is_savi else "secondary"):
+        if st.button("Consiglio dei Savi", key="nav_savi", use_container_width=True, type="primary" if is_savi else "secondary"):
             if st.session_state['page_option'] != 'savi':
                 st.session_state['page_option'] = 'savi'
                 st.rerun()
+
+        if st.button("Ricerca Cross-Documentale", key="nav_cross", use_container_width=True, type="primary" if is_cross else "secondary"):
+            if st.session_state['page_option'] != 'cross_search':
+                st.session_state['page_option'] = 'cross_search'
+                st.rerun()
                 
-        if st.button("Download", key="nav_download", width='stretch', type="primary" if is_down else "secondary"):
+        if st.button("Download", key="nav_download", use_container_width=True, type="primary" if is_down else "secondary"):
             if st.session_state['page_option'] != 'download':
                 st.session_state['page_option'] = 'download'
                 st.rerun()
@@ -1072,8 +1079,8 @@ if st.session_state['standardized_df'] is not None:
     page_option = st.session_state['page_option']
 
     # Only run heavy Dashboard/Download precomputations when actually on those pages.
-    # The Savi page doesn't need any of these variables, so skip them entirely for speed.
-    if page_option == "savi":
+    # The Savi and Cross Search pages don't need any of these variables, so skip them entirely for speed.
+    if page_option in ["savi", "cross_search"]:
         # Provide defaults so any stale references don't crash
         filtered_time_df = pd.DataFrame()
         family_counts_filtered = pd.Series(dtype=int)
@@ -1393,7 +1400,7 @@ if st.session_state['standardized_df'] is not None:
             if not top_10_f_filtered.empty:
                 col_fam1, col_fam2 = st.columns([2, 1])
                 with col_fam1:
-                    st.plotly_chart(fig_cumulative, width='stretch')
+                    st.plotly_chart(fig_cumulative, use_container_width=True)
                     # Simple explanation of the cumulative chart for non-statistical users
                     st.markdown("""
                     <div style="margin-top: 1rem; padding: 1.25rem; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
@@ -1414,7 +1421,7 @@ if st.session_state['standardized_df'] is not None:
                         'Famiglia': family_counts_filtered.index,
                         'Attestazioni': family_counts_filtered.values
                     })
-                    st.dataframe(family_table_df, width='stretch', hide_index=True)
+                    st.dataframe(family_table_df, use_container_width=True, hide_index=True)
             else:
                 st.info("Nessuna occorrenza di famiglia rilevata per l'arco temporale selezionato.")
                 
@@ -1448,7 +1455,7 @@ if st.session_state['standardized_df'] is not None:
                     
                     # 2. Render individuals list
                     st.markdown(f"**Partecipazioni della famiglia {selected_family} al consiglio ({start_yr}-{end_yr})**")
-                    st.dataframe(table_display, width='stretch', hide_index=True)
+                    st.dataframe(table_display, use_container_width=True, hide_index=True)
                     
                     # KPIs text cards
                     col_det1, col_det2 = st.columns(2)
@@ -1504,7 +1511,7 @@ if st.session_state['standardized_df'] is not None:
                                 st.markdown("**Elenco cariche ricoperte**")
                                 ind_list_df = ind_df[['ruolo', 'quartiere', 'anno', 'mesi']].copy()
                                 ind_list_df.columns = ['Ruolo', 'Quartiere', 'Anno', 'Mesi']
-                                st.dataframe(ind_list_df, width='stretch', hide_index=True)
+                                st.dataframe(ind_list_df, use_container_width=True, hide_index=True)
                         else:
                             st.info(f"Nessun dettaglio trovato per {selected_individual} nell'arco temporale selezionato.")
                     else:
@@ -1598,7 +1605,7 @@ if st.session_state['standardized_df'] is not None:
                 col_prof1, col_prof2 = st.columns([2, 1])
                 with col_prof1:
                     if top_10_p_names_f and fig_prof_f is not None:
-                        st.plotly_chart(fig_prof_f, width='stretch')
+                        st.plotly_chart(fig_prof_f, use_container_width=True)
                         # Simple explanation of the professions chart
                         st.markdown("""
                         <div style="margin-top: 1rem; padding: 1.25rem; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
@@ -1621,7 +1628,7 @@ if st.session_state['standardized_df'] is not None:
                             'Professione': top_10_p_names_f,
                             'Frequenza': profession_counts_f.head(10).values
                         })
-                        st.dataframe(prof_table_df, width='stretch', hide_index=True)
+                        st.dataframe(prof_table_df, use_container_width=True, hide_index=True)
                     else:
                         st.write("Nessun dato.")
                     
@@ -1739,7 +1746,7 @@ if st.session_state['standardized_df'] is not None:
                 "Visualizzazione di come le cariche principali (priore, anziano #1, anziano #2, "
                 "notaio anziani, canc. maior) si distribuiscono tra le 10 famiglie più rappresentate complessivamente."
             )
-            st.plotly_chart(fig_roles, width='stretch')
+            st.plotly_chart(fig_roles, use_container_width=True)
             
             # Simple explanation of the roles distribution chart
             st.markdown("""
@@ -1756,7 +1763,7 @@ if st.session_state['standardized_df'] is not None:
             """, unsafe_allow_html=True)
             
             st.markdown("**Dati della Distribuzione (Tabella)**")
-            st.dataframe(role_distribution, width='stretch')
+            st.dataframe(role_distribution, use_container_width=True)
             
             st.write("---")
             roles_report_content = generate_markdown_report(start_yr, end_yr, filtered_time_df, 'Distribuzione Cariche')
@@ -2008,7 +2015,7 @@ if st.session_state['standardized_df'] is not None:
                                         template="plotly_white",
                                         height=400
                                     )
-                                    st.plotly_chart(fig_top_members, width='stretch')
+                                    st.plotly_chart(fig_top_members, use_container_width=True)
                                 else:
                                     st.info("Nessun dato registrato in questo periodo.")
                                     
@@ -2128,7 +2135,7 @@ if st.session_state['standardized_df'] is not None:
                                     color_discrete_sequence=px.colors.qualitative.Pastel
                                 )
                                 fig_cohort.update_layout(template="plotly_white", yaxis_range=[0, 105])
-                                st.plotly_chart(fig_cohort, width='stretch')
+                                st.plotly_chart(fig_cohort, use_container_width=True)
                             with col_c2:
                                 st.markdown(f'<div class="card"><div class="metric-value">{avg_cohort_t:.1f}%</div><div class="metric-label">Ricambio Medio Coorti</div></div>', unsafe_allow_html=True)
                                 st.markdown(f"""
@@ -2181,7 +2188,7 @@ if st.session_state['standardized_df'] is not None:
                                     color_discrete_sequence=px.colors.qualitative.Pastel
                                 )
                                 fig_rec.update_layout(template="plotly_white")
-                                st.plotly_chart(fig_rec, width='stretch')
+                                st.plotly_chart(fig_rec, use_container_width=True)
                             with col_r2:
                                 st.markdown(f'<div class="card"><div class="metric-value">{rec_rate:.1f}%</div><div class="metric-label">Tasso di Ricorrenza (Ritorno al potere)</div></div>', unsafe_allow_html=True)
                                 st.markdown(f"""
@@ -2203,7 +2210,7 @@ if st.session_state['standardized_df'] is not None:
                                 u_info['singular'].capitalize(): top_recurrent.index,
                                 'Numero di Mandati': top_recurrent.values
                             })
-                            st.dataframe(df_top_rec, hide_index=True, width='stretch')
+                            st.dataframe(df_top_rec, hide_index=True, use_container_width=True)
                         else:
                             st.info("Nessun dato disponibile per i filtri selezionati.")
 
@@ -2269,7 +2276,7 @@ if st.session_state['standardized_df'] is not None:
                                     yaxis_range=[0, 105],
                                     legend=dict(yanchor="top", y=0.99, xanchor="left", x=0.01)
                                 )
-                                st.plotly_chart(fig_lorenz, width='stretch')
+                                st.plotly_chart(fig_lorenz, use_container_width=True)
                             with col_o2:
                                 st.markdown(f'<div class="card"><div class="metric-value">{gini_v:.2f}</div><div class="metric-label">Indice di Gini (0 = Uguaglianza, 1 = Monopolio)</div></div>', unsafe_allow_html=True)
                                 st.markdown(f'<div class="card"><div class="metric-value">{top_10_pct_share:.1f}%</div><div class="metric-label">Quota Detenuta dal Top 10%</div></div>', unsafe_allow_html=True)
@@ -2379,7 +2386,7 @@ if st.session_state['standardized_df'] is not None:
                     ranking_results_df = ranking_results_df.head(ranking_n_limit)
                     
                     st.markdown(f"### Classifica: Top {len(ranking_results_df)} {selected_variable} ({start_yr_rank}-{end_yr_rank})")
-                    st.dataframe(ranking_results_df, width='stretch', hide_index=False)
+                    st.dataframe(ranking_results_df, use_container_width=True, hide_index=False)
                     
                     # CSV Download Button
                     csv_rank_data = ranking_results_df.to_csv(index=True).encode('utf-8')
@@ -2506,10 +2513,10 @@ if st.session_state['standardized_df'] is not None:
                         yaxis_title="Numero di Individui Fisici",
                         xaxis_title=""
                     )
-                    st.plotly_chart(fig_circles, width='stretch')
+                    st.plotly_chart(fig_circles, use_container_width=True)
                 
                 with col_chart2:
-                    st.plotly_chart(fig_neighborhoods, width='stretch')
+                    st.plotly_chart(fig_neighborhoods, use_container_width=True)
                 
                 # Definitions box below the charts (full width)
                 st.markdown("""
@@ -2551,7 +2558,7 @@ if st.session_state['standardized_df'] is not None:
                             color_discrete_sequence=['#94a3b8']
                         )
                         fig_f0.update_layout(yaxis={'categoryorder': 'total ascending'}, template="plotly_white", margin=dict(l=10, r=10, t=10, b=10), height=300)
-                        st.plotly_chart(fig_f0, width='stretch', config={'displayModeBar': False})
+                        st.plotly_chart(fig_f0, use_container_width=True, config={'displayModeBar': False})
                     else:
                         st.write("Nessun dato.")
                         
@@ -2563,7 +2570,7 @@ if st.session_state['standardized_df'] is not None:
                             color_discrete_sequence=['#76D7C4']
                         )
                         fig_f2.update_layout(yaxis={'categoryorder': 'total ascending'}, template="plotly_white", margin=dict(l=10, r=10, t=10, b=10), height=300)
-                        st.plotly_chart(fig_f2, width='stretch', config={'displayModeBar': False})
+                        st.plotly_chart(fig_f2, use_container_width=True, config={'displayModeBar': False})
                     else:
                         st.write("Nessun dato.")
                 
@@ -2577,7 +2584,7 @@ if st.session_state['standardized_df'] is not None:
                             color_discrete_sequence=['#F1948A']
                         )
                         fig_f3.update_layout(yaxis={'categoryorder': 'total ascending'}, template="plotly_white", margin=dict(l=10, r=10, t=10, b=10), height=300)
-                        st.plotly_chart(fig_f3, width='stretch', config={'displayModeBar': False})
+                        st.plotly_chart(fig_f3, use_container_width=True, config={'displayModeBar': False})
                     else:
                         st.write("Nessun dato.")
                         
@@ -2589,7 +2596,7 @@ if st.session_state['standardized_df'] is not None:
                             color_discrete_sequence=['#B0C4DE']
                         )
                         fig_f4.update_layout(yaxis={'categoryorder': 'total ascending'}, template="plotly_white", margin=dict(l=10, r=10, t=10, b=10), height=300)
-                        st.plotly_chart(fig_f4, width='stretch', config={'displayModeBar': False})
+                        st.plotly_chart(fig_f4, use_container_width=True, config={'displayModeBar': False})
                     else:
                         st.write("Nessun dato.")
                         
@@ -2630,7 +2637,7 @@ if st.session_state['standardized_df'] is not None:
                     
                     # Display count
                     st.markdown(f"**Trovati {len(df_members_show)} individui unici**")
-                    st.dataframe(df_members_show, width='stretch', hide_index=True)
+                    st.dataframe(df_members_show, use_container_width=True, hide_index=True)
                     
                     # Download CSV
                     csv_members = df_members_show.to_csv(index=False).encode('utf-8')
@@ -2638,7 +2645,8 @@ if st.session_state['standardized_df'] is not None:
                         label=f"Scarica elenco {selected_circle} come CSV",
                         data=csv_members,
                         file_name=f"elenco_{file_suffix.lower()}.csv",
-                        mime="text/csv"
+                        mime="text/csv",
+                        key=f"dl_savi_circle_{selected_circle.replace(' ', '_')}"
                     )
                 
                 st.write("---")
@@ -2655,6 +2663,317 @@ if st.session_state['standardized_df'] is not None:
                 st.error(f"Errore nel caricamento o elaborazione dei dati dei Savi: {e}")
         else:
             pass
+
+    elif page_option == "cross_search":
+        from cross_searcher import (
+            CrossDocumentRepository, build_individual_profiles,
+            get_family_consorteria, compare_individuals, clean_filename_display
+        )
+
+        st.markdown('<h2 class="main-title">Ricerca Cross-Documentale & Carriere</h2>', unsafe_allow_html=True)
+        st.markdown(
+            '<p class="sub-title">Interrogazione universale inter-archivistica, profilazione entità individuo, '
+            'disambiguazione e consorterie.</p>',
+            unsafe_allow_html=True
+        )
+
+        @st.cache_resource
+        def get_cross_repo():
+            r = CrossDocumentRepository()
+            r.load_all()
+            return r
+
+        repo = get_cross_repo()
+        total_recs = len(repo.records)
+
+        # Overview banner
+        st.markdown(f"""
+        <div style="background: #f8fafc; padding: 0.8rem 1.2rem; border-radius: 8px; border: 1px solid #cbd5e1; margin-bottom: 1.2rem; display: flex; align-items: center; justify-content: space-between;">
+            <span style="font-weight: 600; color: #0f172a; font-size: 0.95rem;">Corpora Indicizzati: <strong>Anziani</strong> • <strong>Savi</strong> • <strong>Registri Cancelleria</strong> • <strong>Pergamene ASPi</strong></span>
+            <span style="background-color: #cbd5e1; color: #0f172a; font-weight: 700; padding: 0.2rem 0.7rem; border-radius: 12px; font-size: 0.85rem;">{total_recs} Attestazioni Totali</span>
+        </div>
+        """, unsafe_allow_html=True)
+
+        tab_profile, tab_compare, tab_ctrlf = st.tabs([
+            "👤 Profilo Individuo & Casata",
+            "⚖️ Confronto tra Individui",
+            "🔍 Control-F Globale"
+        ])
+
+        # TAB 1: PROFILO INDIVIDUO & CASATA
+        with tab_profile:
+            st.markdown("### 👤 Profilo Individuo & Componenti della Casata")
+            
+            q_ind = st.text_input(
+                "Nome Individuo da profilare:",
+                value=st.session_state.get('last_cross_query', 'Benedetto Gambacorta'),
+                key="input_ind_profile"
+            )
+            st.session_state['last_cross_query'] = q_ind
+
+            if q_ind and q_ind.strip():
+                attestations = repo.search(q_ind, threshold=45.0)
+                profiles = build_individual_profiles(attestations, max_year_gap=20, query=q_ind)
+
+                if profiles:
+                    import re
+                    clean_q = re.sub(r'\W+', '_', q_ind)
+                    st.markdown(f"**Identificati {len(profiles)} profili distinti per '{q_ind}':**")
+                    
+                    profile_options = [f"{p['id']} — {p['canonical_name']} ({p['start_year'] or '?'}-{p['end_year'] or '?'}, {p['attestations_count']} attestazioni)" for p in profiles]
+                    selected_prof_idx = st.selectbox(
+                        "Seleziona Profilo Individuo:",
+                        range(len(profiles)),
+                        format_func=lambda i: profile_options[i],
+                        key=f"sel_profile_{clean_q}"
+                    )
+                    if selected_prof_idx >= len(profiles):
+                        selected_prof_idx = 0
+                    
+                    prof = profiles[selected_prof_idx]
+
+                    # Metric cards showing canonical_name, family, period, count
+                    k1, k2, k3, k4 = st.columns(4)
+                    with k1:
+                        st.metric("Individuo", prof['canonical_name'])
+                    with k2:
+                        st.metric("Casata / Famiglia", prof['family'] or 'N.D.')
+                    with k3:
+                        st.metric("Periodo Attività", f"{prof['start_year'] or '?'}-{prof['end_year'] or '?'}")
+                    with k4:
+                        st.metric("Attestazioni Totali", prof['attestations_count'])
+
+                    # Distinctly highlight roles held
+                    st.markdown(f"**🏛️ Ruoli e Cariche Ricoperte:** {', '.join(prof['roles']) if prof['roles'] else 'Non specificati'}")
+
+                    if prof['warnings']:
+                        for w in prof['warnings']:
+                            st.warning(w)
+                    else:
+                        st.success("✅ Profilo coerente: nessun conflitto generazionale o di quartiere.")
+
+                    # Dataframe
+                    st.markdown("#### 📑 Registro Attestazioni Cronologiche")
+                    df_prof_rows = []
+                    for a in prof['attestations']:
+                        df_prof_rows.append({
+                            'Anno': str(a['anno']) if a['anno'] is not None else 'N.D.',
+                            'Ruolo': str(a['ruolo']),
+                            'Corpus': str(a['corpus']),
+                            'Quartiere': str(a['quartiere']) if a['quartiere'] else '-',
+                            'File Origine': str(clean_filename_display(a['filename'])),
+                            'Posizione / Foglio': str(a['location']),
+                            'Fonte Storica': str(a['fonte']),
+                            'Regesto / Trascrizione': str(a['contesto'])
+                        })
+                    df_prof_att = pd.DataFrame(df_prof_rows)
+                    for c in df_prof_att.columns:
+                        df_prof_att[c] = df_prof_att[c].astype(str)
+
+                    st.dataframe(
+                        df_prof_att,
+                        use_container_width=True,
+                        height=320,
+                        hide_index=True
+                    )
+
+                    csv_prof = df_prof_att.to_csv(index=False).encode('utf-8')
+                    st.download_button(
+                        label="📥 Scarica Attestazioni Individuo (CSV)",
+                        data=csv_prof,
+                        file_name=f"attestazioni_{prof['canonical_name'].replace(' ', '_')}.csv",
+                        mime="text/csv",
+                        key=f"dl_ind_att_{prof['id']}_{clean_q}"
+                    )
+
+                    # Sub-section Consorteria automatically populated from individual's family
+                    st.write("---")
+                    st.markdown("### 🏛️ Componenti della Casata")
+                    auto_fam_name = prof['family'] if (prof['family'] and prof['family'] != 'N.D.') else ""
+                    fam_input = st.text_input(
+                        "Famiglia da esplorare:",
+                        value=auto_fam_name,
+                        key=f"input_consorteria_sub_{prof['id']}_{clean_q}"
+                    )
+                    
+                    if fam_input and fam_input.strip():
+                        fam_res = get_family_consorteria(fam_input, repo)
+                        if fam_res['members']:
+                            st.write(f"Trovati **{fam_res['members_count']} membri** e **{fam_res['total_attestations']} attestazioni** per la casata **{fam_res['family_name']}**.")
+                            
+                            df_fam_rows = []
+                            for m in fam_res['members']:
+                                df_fam_rows.append({
+                                    'Esponente Famiglia': str(m['name']),
+                                    'Attestazioni': str(m['attestations_count']),
+                                    'Periodo Attività': f"{m['start_year'] or '?'}-{m['end_year'] or '?'}",
+                                    'Ruoli Ricoperti': ", ".join(m['roles']),
+                                    'Estratto Regesto': str(m['sample_context'])[:140]
+                                })
+                            df_fam = pd.DataFrame(df_fam_rows)
+                            for c in df_fam.columns:
+                                df_fam[c] = df_fam[c].astype(str)
+
+                            st.dataframe(df_fam, use_container_width=True, height=300, hide_index=True)
+                        else:
+                            st.info(f"Nessun altro membro trovato per la casata '{fam_input}'.")
+
+                else:
+                    st.info(f"Nessun profilo generato per '{q_ind}'. Prova con un altro nome.")
+
+        # TAB 2: CONFRONTO TRA INDIVIDUI
+        with tab_compare:
+            st.markdown("### ⚖️ Confronto Biografico tra Individui")
+            st.caption(
+                "Questa funzionalità permette di affiancare due profili biografici per analizzarne sovrapposizioni temporali, ruoli ricoperti e contesti storici. "
+                "È uno strumento ideale quando occorre **disambiguare individui con nomi simili o casi di omonimia** (es. padre e figlio con lo stesso nome, oppure soggetti distinti con varianti grafiche/latineggianti del medesimo antroponimo)."
+            )
+            
+            comp_col1, comp_col2 = st.columns(2)
+            with comp_col1:
+                name_1 = st.text_input("Individuo #1:", value="Benedetto Gambacorta", key="input_comp1")
+                atts1 = repo.search(name_1, threshold=45.0)
+                profs1 = build_individual_profiles(atts1, max_year_gap=20, query=name_1)
+                
+                sel_p1 = None
+                if profs1:
+                    import re
+                    clean_n1 = re.sub(r'\W+', '_', name_1)
+                    opts1 = [f"{p['id']} — {p['canonical_name']} ({p['start_year'] or '?'}-{p['end_year'] or '?'}, {p['attestations_count']} attestazioni)" for p in profs1]
+                    idx1 = st.selectbox(
+                        "Seleziona Profilo Individuo #1:",
+                        range(len(profs1)),
+                        format_func=lambda i: opts1[i],
+                        key=f"sel_comp1_{clean_n1}"
+                    )
+                    if idx1 >= len(profs1):
+                        idx1 = 0
+                    sel_p1 = profs1[idx1]
+                else:
+                    st.warning("Nessun profilo trovato per Individuo #1.")
+
+            with comp_col2:
+                name_2 = st.text_input("Individuo #2:", value="Piero Galletti", key="input_comp2")
+                atts2 = repo.search(name_2, threshold=45.0)
+                profs2 = build_individual_profiles(atts2, max_year_gap=20, query=name_2)
+                
+                sel_p2 = None
+                if profs2:
+                    import re
+                    clean_n2 = re.sub(r'\W+', '_', name_2)
+                    opts2 = [f"{p['id']} — {p['canonical_name']} ({p['start_year'] or '?'}-{p['end_year'] or '?'}, {p['attestations_count']} attestazioni)" for p in profs2]
+                    idx2 = st.selectbox(
+                        "Seleziona Profilo Individuo #2:",
+                        range(len(profs2)),
+                        format_func=lambda i: opts2[i],
+                        key=f"sel_comp2_{clean_n2}"
+                    )
+                    if idx2 >= len(profs2):
+                        idx2 = 0
+                    sel_p2 = profs2[idx2]
+                else:
+                    st.warning("Nessun profilo trovato per Individuo #2.")
+
+            if sel_p1 and sel_p2:
+                comp_data = compare_individuals(sel_p1, sel_p2)
+                st.write("---")
+                st.markdown("#### 🔍 Risultato del Confronto")
+
+                if comp_data['has_temporal_overlap']:
+                    st.success(f"⏱️ **Sovrapposizione Cronologica:** {comp_data['overlap_start']} - {comp_data['overlap_end']}")
+                else:
+                    st.warning("⏱️ **Nessuna sovrapposizione cronologica diretta.**")
+
+                c_l, c_r = st.columns(2)
+                with c_l:
+                    st.markdown(f"**{sel_p1['canonical_name']}**")
+                    st.write(f"- Casata: {sel_p1['family'] or 'N.D.'}")
+                    st.write(f"- Periodo: {sel_p1['start_year'] or '?'}-{sel_p1['end_year'] or '?'}")
+                    st.write(f"- Ruoli: {', '.join(sel_p1['roles']) if sel_p1['roles'] else 'Non specificati'}")
+                with c_r:
+                    st.markdown(f"**{sel_p2['canonical_name']}**")
+                    st.write(f"- Casata: {sel_p2['family'] or 'N.D.'}")
+                    st.write(f"- Periodo: {sel_p2['start_year'] or '?'}-{sel_p2['end_year'] or '?'}")
+                    st.write(f"- Ruoli: {', '.join(sel_p2['roles']) if sel_p2['roles'] else 'Non specificati'}")
+
+        # TAB 3: CONTROL-F GLOBALE
+        with tab_ctrlf:
+            st.markdown("### 🔍 Interrogazione Universale (Control-F)")
+            col_q1, col_q2 = st.columns([3, 1])
+            with col_q1:
+                q_text = st.text_input(
+                    "Cerca un nome o parola chiave nel corpus:",
+                    value=st.session_state.get('last_cross_query', 'Benedetto Gambacorta'),
+                    placeholder="Es. Benedetto Gambacorta, Piero Galletti, Andrea...",
+                    key="input_cross_query"
+                )
+                st.session_state['last_cross_query'] = q_text
+
+            with col_q2:
+                sim_threshold = st.slider(
+                    "Flessibilità di Ricerca (Tolleranza varianti) %",
+                    min_value=40, max_value=100, value=60, step=5,
+                    key="slider_sim_threshold",
+                    help="Soglia di corrispondenza: valori più bassi includono varianti di scrittura e latinismi."
+                )
+
+            st.markdown("**Corpora abilitati:**")
+            col_c1, col_c2, col_c3, col_c4 = st.columns(4)
+            with col_c1:
+                use_anz = st.checkbox("Anzianati", value=True, key="chk_anz")
+            with col_c2:
+                use_sav = st.checkbox("Consiglio Savi", value=True, key="chk_sav")
+            with col_c3:
+                use_reg = st.checkbox("Registri Cancelleria", value=True, key="chk_reg")
+            with col_c4:
+                use_perg = st.checkbox("Pergamene ASPi", value=True, key="chk_perg")
+
+            selected_codes = []
+            if use_anz: selected_codes.append('ANZ')
+            if use_sav: selected_codes.append('SAV')
+            if use_reg: selected_codes.append('REG')
+            if use_perg: selected_codes.append('PERG')
+
+            if q_text and q_text.strip():
+                results = repo.search(q_text, threshold=float(sim_threshold), corpora_filter=selected_codes)
+                
+                if results:
+                    st.success(f"Trovate **{len(results)}** attestazioni per **'{q_text}'**.")
+                    
+                    res_rows = []
+                    for r in results:
+                        res_rows.append({
+                            'Somiglianza (%)': f"{r['score']}%",
+                            'Nome Registrato': str(r['nome']),
+                            'Anno / Data': str(r['anno']) if r['anno'] is not None else 'N.D.',
+                            'Ruolo / Qualifica': str(r['ruolo']),
+                            'Corpus': str(r['corpus']),
+                            'File Origine': str(clean_filename_display(r['filename'])),
+                            'Posizione / Foglio / Cella': str(r['location']),
+                            'Fonte Storica': str(r['fonte']),
+                            'Regesto / Trascrizione': str(r['contesto'])
+                        })
+                    df_res = pd.DataFrame(res_rows)
+                    for c in df_res.columns:
+                        df_res[c] = df_res[c].astype(str)
+
+                    st.dataframe(
+                        df_res,
+                        use_container_width=True,
+                        height=420,
+                        hide_index=True
+                    )
+
+                    csv_res = df_res.to_csv(index=False).encode('utf-8')
+                    st.download_button(
+                        label="📥 Scarica Risultati CSV",
+                        data=csv_res,
+                        file_name=f"risultati_{q_text.replace(' ', '_')}.csv",
+                        mime="text/csv",
+                        key=f"dl_ctrlf_res_{re.sub(r'\W+', '_', q_text)}"
+                    )
+                else:
+                    st.warning(f"Nessuna attestazione trovata per '{q_text}'. Prova ad abbassare la soglia fuzzy.")
 
     else: # download
         if not df_fam_time.empty:
@@ -3204,7 +3523,8 @@ Usa sempre un tono rigoroso, accademico e collaborativo. Buon lavoro!"""
                     data=zip_buffer.getvalue(),
                     file_name="Report_Cariche_Pisa.zip",
                     mime="application/zip",
-                    width='stretch'
+                    use_container_width=True,
+                    key="dl_report_full_zip"
                 )
             with col_dl2:
                 st.download_button(
@@ -3212,7 +3532,8 @@ Usa sempre un tono rigoroso, accademico e collaborativo. Buon lavoro!"""
                     data=ai_zip_buffer.getvalue(),
                     file_name="Contesto_AI_Pisa.zip",
                     mime="application/zip",
-                    width='stretch'
+                    use_container_width=True,
+                    key="dl_ai_context_zip"
                 )
 else:
     st.info("Carica un file Excel per iniziare a elaborare i dati e visualizzare il pannello di analisi.")
