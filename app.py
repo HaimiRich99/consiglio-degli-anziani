@@ -2757,6 +2757,7 @@ if st.session_state['standardized_df'] is not None:
                     df_prof_rows = []
                     for a in prof['attestations']:
                         df_prof_rows.append({
+                            'Nome Attestato nella Fonte': str(a['nome']),
                             'Anno': str(a['anno']) if a['anno'] is not None else 'N.D.',
                             'Ruolo': str(a['ruolo']),
                             'Corpus': str(a['corpus']),

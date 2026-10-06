@@ -41,7 +41,7 @@ FAMILY_MAP = {
     'de Vico': ['de vico', 'da vico'],
     'Da San Casciano': ['san casciano', 'casciano'],
     'Rosselmini': ['rosselmini', 'rosselminus'],
-    'Bertalotti': ['bertalotti', 'bertalotto', 'bertaloctus'],
+    'Bertalotti': ['bertalotti', 'bertalotto', 'bertaloctus', 'bertalocti', 'bartalotti', 'bartalotto', 'bartaloctus', 'bartalocti', 'barthalotti'],
     'Gatti': ['gatti', 'gactus'],
     'Papa': ['papa', 'pape'],
     'Albizzi': ['albizzi', 'albizo'],
@@ -63,14 +63,14 @@ from urllib.parse import unquote
 
 # Latin vs Volgare / Italian first name variants
 FIRSTNAME_VARIANTS = {
-    'filippus': 'filippo', 'philippus': 'filippo', 'philippo': 'filippo', 'filipus': 'filippo',
-    'petrus': 'piero', 'petro': 'piero', 'pierus': 'piero', 'pietro': 'piero',
-    'iohannes': 'giovanni', 'ihoannes': 'giovanni', 'johannes': 'giovanni', 'zane': 'giovanni',
+    'filippus': 'filippo', 'philippus': 'filippo', 'philippo': 'filippo', 'filipus': 'filippo', 'filippi': 'filippo',
+    'petrus': 'piero', 'petro': 'piero', 'pierus': 'piero', 'pietro': 'piero', 'petri': 'piero',
+    'iohannes': 'giovanni', 'ihoannes': 'giovanni', 'johannes': 'giovanni', 'zane': 'giovanni', 'iohannis': 'giovanni', 'iohanni': 'giovanni',
     'andreas': 'andrea', 'andreus': 'andrea',
     'nicholaus': 'nicola', 'nicolaus': 'nicola', 'niccolò': 'nicola', 'niccolo': 'nicola',
     'laurentius': 'lorenzo', 'lorentius': 'lorenzo',
     'benedictus': 'benedetto', 'benedicti': 'benedetto',
-    'bartholomeus': 'bartolomeo', 'bartolo': 'bartolomeo', 'bartalus': 'bartolomeo',
+    'bartholomeus': 'bartolomeo', 'bartolo': 'bartolomeo', 'bartalus': 'bartolomeo', 'bartholomei': 'bartolomeo',
     'iacobus': 'iacopo', 'jacobus': 'iacopo', 'jacopo': 'iacopo',
     'franciscus': 'francesco', 'francescus': 'francesco',
     'antonius': 'antonio',
@@ -123,6 +123,32 @@ def normalize_historical_name(name_str):
     words = cleaned.split()
     norm_words = [FIRSTNAME_LOOKUP.get(w, FAMILY_VARIANT_LOOKUP.get(w, w)) for w in words]
     return " ".join(norm_words)
+
+
+def format_canonical_title(name_str):
+    """Formats a raw Latin or Italian historical name into a clean, capitalized Italian canonical title."""
+    if not name_str or str(name_str).startswith("Pergamena"):
+        return name_str
+    
+    cleaned = clean_person_name(name_str)
+    words = cleaned.split()
+    if not words:
+        return name_str
+    
+    first_w = words[0].lower()
+    std_first = FIRSTNAME_LOOKUP.get(first_w, words[0]).capitalize()
+    
+    new_words = [std_first]
+    for idx, w in enumerate(words[1:], 1):
+        w_lower = w.lower()
+        if w_lower in FIRSTNAME_LOOKUP and idx < len(words) - 1:
+            pat_name = FIRSTNAME_LOOKUP[w_lower].capitalize()
+            new_words.append(f"di {pat_name}")
+        else:
+            std_w = FAMILY_VARIANT_LOOKUP.get(w_lower, w_lower).capitalize()
+            new_words.append(std_w)
+            
+    return " ".join(new_words)
 
 
 def extract_year_from_text(text_str):
@@ -222,38 +248,50 @@ def calculate_similarity_fast(q_norm, t_norm):
             best_t = max((SequenceMatcher(None, q_w, tw).ratio() * 100.0 for tw in t_words), default=0.0)
         return round(best_t, 1)
 
-    # Multi-word query matching (e.g. "andrea bonconti")
+    # Multi-word query matching (e.g. "bartolomeo bertalotti")
+    # Match query words to candidate words using greedy 1-to-1 matching
+    unused_t_indices = set(range(len(t_words)))
     word_scores = []
     for qw in q_words:
-        if HAS_RAPIDFUZZ:
-            best_w = max((float(fuzz.ratio(qw, tw)) for tw in t_words), default=0.0)
-        else:
-            from difflib import SequenceMatcher
-            best_w = max((SequenceMatcher(None, qw, tw).ratio() * 100.0 for tw in t_words), default=0.0)
+        best_w = 0.0
+        best_t_idx = -1
+        for idx in list(unused_t_indices):
+            tw = t_words[idx]
+            if qw == tw:
+                sim = 100.0
+            elif qw in tw or tw in qw:
+                sim = (len(min(qw, tw, key=len)) / len(max(qw, tw, key=len))) * 100.0
+            else:
+                if HAS_RAPIDFUZZ:
+                    raw_sim = float(fuzz.ratio(qw, tw))
+                else:
+                    from difflib import SequenceMatcher
+                    raw_sim = SequenceMatcher(None, qw, tw).ratio() * 100.0
+                
+                # Apply length penalty if word length difference is significant
+                l_min = len(min(qw, tw, key=len))
+                l_max = len(max(qw, tw, key=len))
+                if l_max - l_min >= 2:
+                    sim = raw_sim * (l_min / l_max)
+                else:
+                    sim = raw_sim
+            
+            if sim > best_w:
+                best_w = sim
+                best_t_idx = idx
 
-        for tw in t_words:
-            if qw in tw or tw in qw:
-                sub_score = (len(min(qw, tw, key=len)) / len(max(qw, tw, key=len))) * 100.0
-                best_w = max(best_w, sub_score)
+        if best_t_idx != -1:
+            unused_t_indices.remove(best_t_idx)
         word_scores.append(best_w)
 
     min_word_score = min(word_scores)
     avg_word_score = sum(word_scores) / len(word_scores)
 
+    # If any query word (e.g. surname) has a low match (< 60%), penalize heavily
     if min_word_score < 60.0:
         return round(min_word_score * 0.5, 1)
 
-    first_name_match = 0.0
-    for tw in t_words[:2]:
-        if HAS_RAPIDFUZZ:
-            sim = float(fuzz.ratio(q_words[0], tw))
-        else:
-            from difflib import SequenceMatcher
-            sim = SequenceMatcher(None, q_words[0], tw).ratio() * 100.0
-        first_name_match = max(first_name_match, sim)
-        if q_words[0] in tw or tw in q_words[0]:
-            first_name_match = 100.0
-
+    first_name_match = word_scores[0]
     if first_name_match < 60.0:
         avg_word_score *= 0.6
 
@@ -264,6 +302,9 @@ def calculate_similarity_fast(q_norm, t_norm):
     else:
         from difflib import SequenceMatcher
         final_score = max(avg_word_score, SequenceMatcher(None, q_norm, t_norm).ratio() * 100.0)
+
+    if min_word_score < 75.0:
+        final_score = min(final_score, min_word_score + 10.0)
 
     return round(final_score, 1)
 
@@ -339,7 +380,7 @@ class CrossDocumentRepository:
                         'contesto': f"Attestato come {row.get('ruolo', '')} per {row.get('quartiere', '')} nel mandato {mandato_num} ({row.get('anno', '')}).",
                         'fonte': 'Registro degli Anzianati del Comune (1344-1392)',
                         'filename': 'Anziani del Comune di Pisa 1344-1392.xlsx',
-                        'location': f"Mandato n. {mandato_num} (Riga {idx + 2})"
+                        'location': f"Mandato n. {mandato_num} ({row.get('anno', '')} {row.get('mesi', '')})"
                     })
             except Exception as e:
                 print(f"Error loading Anzianati: {e}")
@@ -565,11 +606,14 @@ def build_individual_profiles(attestations, max_year_gap=20, query=""):
     filtered_att = []
     for att in attestations:
         n_clean = att['nome_clean'].lower()
+        n_norm = att.get('nome_norm', '').lower()
         if len(q_words) >= 2:
-            target_text = (n_clean + " " + att['famiglia'].lower()).strip()
+            target_text = (n_clean + " " + n_norm + " " + att['famiglia'].lower()).strip()
             q_fam = q_words[-1]
-            if q_fam not in target_text:
-                has_other_fam = any(fam.lower() in target_text for fam in MAJOR_FAMILIES if fam.lower() != q_fam)
+            q_fam_norm = FAMILY_VARIANT_LOOKUP.get(q_fam, q_fam)
+            fam_match = (q_fam in target_text or q_fam_norm in target_text)
+            if not fam_match:
+                has_other_fam = any(fam.lower() in target_text for fam in MAJOR_FAMILIES if fam.lower() not in [q_fam, q_fam_norm])
                 if has_other_fam:
                     continue
         filtered_att.append(att)
@@ -666,8 +710,10 @@ def create_profile_object(attestations_cluster, profile_index, query=""):
         valid_names = [n for n in names if not n.startswith("Pergamena")]
         canonical_name = valid_names[0] if valid_names else names[0]
 
-    # Clean canonical_name of trailing parentheses or orphan punctuation
+    # Clean canonical_name of trailing parentheses or orphan punctuation and format into clean Italian
     canonical_name = clean_person_name(canonical_name)
+    if canonical_name and not canonical_name.startswith("Pergamena"):
+        canonical_name = format_canonical_title(canonical_name)
     if not canonical_name:
         canonical_name = f"Individuo {profile_index}"
 
@@ -710,13 +756,30 @@ def get_family_consorteria(family_name, repository):
     if hasattr(repository, '_consorteria_cache') and fam_clean in repository._consorteria_cache:
         return repository._consorteria_cache[fam_clean]
 
+    # Collect all known variants for the requested family
+    target_variants = {fam_clean}
+    std_fam_name = FAMILY_VARIANT_LOOKUP.get(fam_clean, None)
+    if std_fam_name:
+        target_variants.add(std_fam_name.lower())
+    for s_fam, vars_list in FAMILY_MAP.items():
+        if s_fam.lower() == fam_clean or fam_clean in [v.lower() for v in vars_list]:
+            target_variants.add(s_fam.lower())
+            target_variants.update([v.lower() for v in vars_list])
+
     all_records = repository.load_all()
 
     matching_records = []
     for rec in all_records:
         rec_fam = rec.get('famiglia', '').lower()
         rec_name = rec.get('nome', '').lower()
-        if fam_clean in rec_fam or fam_clean in rec_name:
+        rec_norm = rec.get('nome_norm', '').lower()
+        
+        matched = False
+        for v in target_variants:
+            if v in rec_fam or v in rec_name or v in rec_norm:
+                matched = True
+                break
+        if matched:
             matching_records.append(rec)
 
     member_map = {}
